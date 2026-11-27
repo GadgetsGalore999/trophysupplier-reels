@@ -1,0 +1,83 @@
+name: Build daily Reels
+
+on:
+  schedule:
+    - cron: '20 2 * * *'    # ~02:20 UK: build today + tomorrow
+    - cron: '50 9 * * *'    # ~09:50 UK: rebuild today if the post changed
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: reels
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - name: Install tools
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          pip install -q -r requirements.txt
+
+      - name: Voice model (cached)
+        uses: actions/cache@v4
+        with:
+          path: model
+          key: kokoro-v1.0-int8
+
+      - name: Download voice model if missing
+        run: |
+          mkdir -p model
+          [ -f model/kokoro.onnx ] || curl -sL -o model/kokoro.onnx https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.int8.onnx
+          [ -f model/voices-v1.0.bin ] || curl -sL -o model/voices-v1.0.bin https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin
+
+      - name: Keep the last few days' videos that are already live
+        run: |
+          mkdir -p site/reels
+          for d in -2 -1 0 1; do
+            day=$(TZ=Europe/London date -d "$d day" +%F)
+            curl -sfL -o site/reels/$day.mp4 https://gadgetsgalore999.github.io/trophysupplier-reels/reels/$day.mp4 || rm -f site/reels/$day.mp4
+            curl -sfL -o site/reels/$day.json https://gadgetsgalore999.github.io/trophysupplier-reels/reels/$day.json || rm -f site/reels/$day.json
+          done
+
+      - name: Build videos
+        run: python build.py
+
+      - name: Index page
+        run: |
+          python - <<'EOF'
+          import os, json
+          rows = ''.join(f'<li><a href="reels/{f}">{f}</a></li>' for f in sorted(os.listdir('site/reels'), reverse=True))
+          open('site/index.html', 'w').write(f'<!doctype html><meta charset=utf-8><title>TrophySupplier Reels</title><h1>TrophySupplier daily Reels</h1><ul>{rows}</ul>')
+          EOF
+          touch site/.nojekyll
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4
+
+      - name: Monthly keep-alive (stops GitHub pausing the schedule)
+        if: github.event_name == 'schedule'
+        run: |
+          if [ "$(date +%d)" = "01" ] && [ "$(date +%H)" -lt 6 ]; then
+            date -u > last-run.txt
+            git config user.name "reels-bot"; git config user.email "reels-bot@users.noreply.github.com"
+            git add last-run.txt && git commit -m "keep-alive" && git push || true
+          fi
