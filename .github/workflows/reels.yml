@@ -4,7 +4,12 @@ on:
   schedule:
     - cron: '20 2 * * *'    # ~02:20 UK: build today + tomorrow
     - cron: '50 9 * * *'    # ~09:50 UK: rebuild today if the post changed
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      dates:
+        description: 'Dates to build, e.g. 2026-11-30 2026-12-01 (blank = today and tomorrow)'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -49,14 +54,14 @@ jobs:
       - name: Keep the last few days' videos that are already live
         run: |
           mkdir -p site/reels
-          for d in -2 -1 0 1; do
+          for d in -2 -1 0 1 2 3 4 5 6 7; do
             day=$(TZ=Europe/London date -d "$d day" +%F)
             curl -sfL -o site/reels/$day.mp4 https://gadgetsgalore999.github.io/trophysupplier-reels/reels/$day.mp4 || rm -f site/reels/$day.mp4
             curl -sfL -o site/reels/$day.json https://gadgetsgalore999.github.io/trophysupplier-reels/reels/$day.json || rm -f site/reels/$day.json
           done
 
       - name: Build videos
-        run: python build.py
+        run: python build.py ${{ github.event.inputs.dates }}
 
       - name: Index page
         run: |

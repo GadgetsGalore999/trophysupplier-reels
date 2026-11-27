@@ -90,6 +90,6 @@ if __name__ == '__main__':
         dd = datetime.date.fromisoformat(d)
         build(d, 'spot' if dd.weekday() < 5 else 'tag')
     # keep only the last few days
-    keep = {str(today + datetime.timedelta(days=x)) for x in range(-3, 3)}
+    keep = {str(today + datetime.timedelta(days=x)) for x in range(-3, 8)}
     for f in os.listdir(SITE):
         if f[:10] not in keep: os.remove(os.path.join(SITE, f))
