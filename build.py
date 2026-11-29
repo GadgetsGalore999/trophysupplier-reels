@@ -85,7 +85,7 @@ def build(date, slot):
 
 if __name__ == '__main__':
     today = datetime.datetime.now(ZoneInfo('Europe/London')).date()
-    dates = sys.argv[1:] or [str(today), str(today + datetime.timedelta(days=1))]
+    dates = sys.argv[1:] or [str(today + datetime.timedelta(days=x)) for x in range(7)]   # a week ahead, so Paul can preview them
     for d in dates:
         dd = datetime.date.fromisoformat(d)
         build(d, 'spot' if dd.weekday() < 5 else 'tag')
