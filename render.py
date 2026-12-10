@@ -2,7 +2,7 @@
 """Themed 12s 1080x1920 Reel. Words come ONLY from the post data (headline, title, price, site).
 Usage: reel2.py post.json photo out.mp4 [theme]
 """
-import json, sys, re, subprocess, tempfile, math, random
+import json, sys, re, subprocess, tempfile, math, random, datetime
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops
 from scipy import ndimage
@@ -24,12 +24,20 @@ m = re.search(r'from £[\d.,]+', post['summary']) or re.search(r'£[\d.,]+', pos
 price = m.group(0) if m else ''
 site = 'trophysupplier.co.uk'
 
+# Dec 2026: looks take turns so the feed doesn't look the same every day. Christmas posts always get the Christmas look;
+# otherwise each kind of post has a few looks that suit it and the post's date picks one (same date = same look, every time).
+LOOKS = {'football': ['football', 'gold', 'royal'], 'corporate': ['corporate', 'silver', 'royal'],
+         'pewter': ['silver', 'teal', 'gold'], 'other': ['gold', 'royal', 'teal', 'silver']}
 def pick_theme(p):
     t = (p.get('summary', '') + ' ' + p.get('title', '') + ' ' + p.get('link', '')).lower()
     if re.search(r'christmas|xmas|festive|santa', t): return 'christmas'
-    if re.search(r'football|soccer|player of (the )?match|goalkeeper|golden boot', t): return 'football'
-    if re.search(r'glass|crystal|corporate|employee|staff|optical|paperweight', t): return 'corporate'
-    return 'gold'
+    if re.search(r'football|soccer|player of (the )?match|goalkeeper|golden boot', t): kind = 'football'
+    elif re.search(r'pewter|tankard|hip flask|quaich', t): kind = 'pewter'
+    elif re.search(r'glass|crystal|corporate|employee|staff|optical|paperweight', t): kind = 'corporate'
+    else: kind = 'other'
+    try: n = (datetime.date.fromisoformat(str(p.get('date', ''))[:10]) - datetime.date(2026, 1, 5)).days
+    except ValueError: n = 0
+    return LOOKS[kind][n % len(LOOKS[kind])]
 theme = sys.argv[4] if len(sys.argv) > 4 else pick_theme(post)
 rng = random.Random(7)
 
@@ -40,6 +48,12 @@ white = (a.min(axis=2) > 232) & ((a.max(axis=2) - a.min(axis=2)) < 18)
 lab, _ = ndimage.label(white)
 edge = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
 bgmask = np.isin(lab, list(edge))
+# Dec 2026: white gaps closed in by the item (inside a tankard or cup handle, between darts) are background too.
+# Only large, almost pure-white patches count, so shiny highlights on metal and glass are kept.
+for i in range(1, lab.max() + 1):
+    if i in edge: continue
+    m_ = lab == i
+    if m_.sum() >= lab.size * 0.003 and (a[m_].min(axis=1) >= 248).mean() >= 0.9: bgmask |= m_
 alpha = Image.fromarray(((~bgmask) * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(1.6))
 if bgmask.mean() < 0.08:  # not a white studio shot: use a white rounded card instead of a cut-out
     c = src.copy(); c.thumbnail((900, 900)); pad = 40
@@ -111,6 +125,21 @@ def make_bg(th):
         bokeh(bg, 160, 0, BH, [(140, 180, 255), (255, 220, 150)], 6, 22, 8)
         bg.alpha_composite(radial((BW, BH), BW // 2, int(BH * .46), 650, (120, 160, 255), .3))
         return bg
+    if th == 'silver':   # cool slate with silver lights (pewter, glass)
+        bg = vgrad((BW, BH), (34, 42, 52), (8, 12, 18))
+        bokeh(bg, 260, 0, BH, [(220, 228, 236), (170, 190, 210), (255, 255, 255)], 6, 30, 9)
+        bg.alpha_composite(radial((BW, BH), BW // 2, int(BH * .46), 700, (200, 215, 230), .32))
+        return bg
+    if th == 'teal':     # deep green-teal with warm gold lights
+        bg = vgrad((BW, BH), (8, 48, 44), (2, 14, 14))
+        bokeh(bg, 260, 0, BH, [(255, 214, 120), (120, 220, 200), (255, 245, 220)], 6, 30, 9)
+        bg.alpha_composite(radial((BW, BH), BW // 2, int(BH * .46), 700, (90, 200, 170), .3))
+        return bg
+    if th == 'royal':    # royal blue and purple with gold lights
+        bg = vgrad((BW, BH), (30, 22, 78), (6, 6, 24))
+        bokeh(bg, 260, 0, BH, [(255, 205, 100), (150, 130, 255), (255, 240, 210)], 6, 30, 9)
+        bg.alpha_composite(radial((BW, BH), BW // 2, int(BH * .46), 700, (140, 110, 255), .32))
+        return bg
     bg = vgrad((BW, BH), (20, 14, 6), (6, 4, 2))
     bokeh(bg, 300, 0, BH, [(255, 200, 90), (255, 230, 160)], 6, 30, 9)
     bg.alpha_composite(radial((BW, BH), BW // 2, int(BH * .46), 700, (255, 190, 80), .35))
@@ -121,7 +150,7 @@ BG = make_bg(theme)
 # ---------- particles ----------
 class P: pass
 parts = []
-kinds = {'football': ('confetti', 'spark'), 'christmas': ('snow', 'spark'), 'corporate': ('dust',), 'gold': ('spark', 'confetti')}[theme]
+kinds = {'football': ('confetti', 'spark'), 'christmas': ('snow', 'spark'), 'corporate': ('dust',), 'gold': ('spark', 'confetti'), 'silver': ('dust', 'spark'), 'teal': ('spark',), 'royal': ('spark', 'confetti')}.get(theme, ('spark',))
 for _ in range(170):
     p = P(); p.k = rng.choice(kinds); p.x = rng.uniform(0, W); p.y = rng.uniform(-H, H)
     p.v = rng.uniform(80, 220) if p.k in ('confetti', 'snow') else rng.uniform(-160, -50)

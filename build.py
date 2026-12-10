@@ -10,7 +10,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SITE = os.path.join(HERE, 'site', 'reels'); os.makedirs(SITE, exist_ok=True)
 BASE = os.environ.get('PAGES_URL', 'https://gadgetsgalore999.github.io/trophysupplier-reels')
 MODEL = os.environ.get('KOKORO_DIR', os.path.join(HERE, 'model'))
-VOICE = 'bf_emma:0.5,af_heart:0.5'
+VOICE = 'bf_emma:0.5,af_heart:0.5'   # the original voice
+# Dec 2026: voices take turns by date (British voices, plus the original mix). Same date = same voice every time.
+VOICES = ['bf_emma:0.5,af_heart:0.5', 'bm_george:1', 'bf_isabella:1', 'bm_lewis:1', 'bf_alice:0.5,bf_emma:0.5', 'bm_daniel:1']
+def voice_for(date):
+    try: n = (datetime.date.fromisoformat(str(date)[:10]) - datetime.date(2026, 1, 5)).days
+    except ValueError: return VOICE
+    return VOICES[n % len(VOICES)]
 UA = {'User-Agent': 'TrophySupplierReels/1.0 (+https://www.trophysupplier.co.uk)'}
 
 def get(url):
@@ -34,7 +40,7 @@ def voiceover(post, out):
     from kokoro_onnx import Kokoro
     k = Kokoro(os.path.join(MODEL, 'kokoro.onnx'), os.path.join(MODEL, 'voices-v1.0.bin'))
     v = None
-    for part in VOICE.split(','):
+    for part in voice_for(post.get('date', '')).split(','):
         n, w = part.split(':'); s = k.get_voice_style(n) * float(w); v = s if v is None else v + s
     lines = [l for l in post['summary'].split('\n') if l.strip()]
     head = clean(lines[0]).rstrip('.!?')
