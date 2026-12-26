@@ -23,6 +23,8 @@ headline = clean(lines[0]); title = clean(post['title'])
 m = re.search(r'from £[\d.,]+', post['summary']) or re.search(r'£[\d.,]+', post['summary'])
 price = m.group(0) if m else ''
 site = 'trophysupplier.co.uk'
+VARIANT = post.get('_variant', 'classic')   # 'hook' = headline, price and title from the very start (tested against 'classic' on alternate days)
+HK = VARIANT == 'hook'
 
 # Dec 2026: looks take turns so the feed doesn't look the same every day. Christmas posts always get the Christmas look;
 # otherwise each kind of post has a few looks that suit it and the post's date picks one (same date = same look, every time).
@@ -229,6 +231,7 @@ def cta_bar():
     ImageDraw.Draw(b).text((bw / 2, bh / 2), 'ORDER YOURS TODAY  –  ' + site, font=font('Black', 40), fill=(24, 18, 6), anchor='mm')
     return b
 CTA = cta_bar()
+ENDL = text_layer('Tap the link in the comments or our bio', font('SemiBold', 38), WHITE)
 
 # trophy sizing + reflection + glow
 TH = 980
@@ -260,7 +263,7 @@ for i in range(N):
         bgc = BG.crop(((BW - W) // 2, (BH - H) // 2, (BW + W) // 2, (BH + H) // 2))
     im = bgc.copy(); im.alpha_composite(Image.new('RGBA', (W, H), (0, 0, 0, 70)))
     if t < 6.5:
-        ta = ease((t - .3) / .9); s = .82 + .14 * ease(t / 6.5) + .04 * (1 - ta)
+        ta = ease(t / .4) if HK else ease((t - .3) / .9); s = .82 + .14 * ease(t / 6.5) + .04 * (1 - ta)
         trs = tr.resize((int(tr.width * s), int(tr.height * s)), Image.LANCZOS)
         if 2.2 < t < 3.6: trs = sweep(trs, (t - 2.2) / 1.4)
         cx = W // 2; ty = 560 + int(60 * (1 - ta))
@@ -272,18 +275,18 @@ for i in range(N):
         paste_a(im, logo, ((W - 700) // 2, 70), 1)
         y = 190
         for k, r in enumerate(head_rows):
-            a_ = ease((t - .5 - k * .25) / .5); paste_a(im, r, ((W - r.width) // 2, y + int(40 * (1 - a_))), a_); y += r.height - 18
+            a_ = ease((t - (0 if HK else .5) - k * (.12 if HK else .25)) / (.3 if HK else .5)); paste_a(im, r, ((W - r.width) // 2, y + int(40 * (1 - a_))), a_); y += r.height - 18
         if BADGE:
-            bs = back((t - 1.6) / .5)
+            bs = back((t - (0.15 if HK else 1.6)) / .5)
             if bs > 0:
                 b2 = BADGE.resize((max(1, int(BADGE.width * bs)), max(1, int(BADGE.height * bs))))
                 paste_a(im, b2, (850 - b2.width // 2, 1180 - b2.height // 2), min(1, bs))
         ty2 = 1520
         for k, r in enumerate(title_rows):
-            a_ = ease((t - 2.4) / .5)
+            a_ = ease((t - (0.7 if HK else 2.4)) / .5)
             pill = Image.new('RGBA', (r.width + 50, r.height + 6), (0, 0, 0, 0)); ImageDraw.Draw(pill).rounded_rectangle((0, 0, pill.width, pill.height), 18, fill=(0, 0, 0, 150))
             paste_a(im, pill, ((W - pill.width) // 2, ty2 - 3), a_); paste_a(im, r, ((W - r.width) // 2, ty2), a_); ty2 += r.height + 10
-        ca = ease((t - 3.2) / .5); paste_a(im, CTA, ((W - CTA.width) // 2, H - 230 + int(60 * (1 - ca))), ca)
+        ca = ease((t - (1.4 if HK else 3.2)) / .5); paste_a(im, CTA, ((W - CTA.width) // 2, H - 230 + int(60 * (1 - ca))), ca)
     elif t < 9.5:
         u = (t - 6.5) / 3.0
         zoom = 1.9; trs = tr.resize((int(tr.width * zoom), int(tr.height * zoom)), Image.LANCZOS)
@@ -305,9 +308,10 @@ for i in range(N):
         ty2 = 1170
         for r in title_rows: paste_a(im, r, ((W - r.width) // 2, ty2), ease((t - 10.2) / .5)); ty2 += r.height + 6
         paste_a(im, CTA, ((W - CTA.width) // 2, 1400), ease((t - 10.5) / .5))
+        paste_a(im, ENDL, ((W - ENDL.width) // 2, 1400 + CTA.height + 30), ease((t - 10.9) / .5))
     im.convert('RGB').save(f'{frames}/f{i:04d}.png')
 
 subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(FPS), '-i', f'{frames}/f%04d.png',
                 '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo', '-shortest', '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
                 '-preset', 'medium', '-crf', '20', '-maxrate', '4500k', '-bufsize', '9000k', '-g', '60', '-c:a', 'aac', '-b:a', '64k', '-movflags', '+faststart', out], check=True)
-print('ok', theme, '|', headline, '|', title, '|', price)
+print('ok', theme, VARIANT, '|', headline, '|', title, '|', price)

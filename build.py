@@ -12,7 +12,7 @@ BASE = os.environ.get('PAGES_URL', 'https://gadgetsgalore999.github.io/trophysup
 MODEL = os.environ.get('KOKORO_DIR', os.path.join(HERE, 'model'))
 VOICE = 'bf_emma:0.5,af_heart:0.5'   # the original voice
 # Dec 2026: voices take turns by date (British voices, plus the original mix). Same date = same voice every time.
-LOOK_VER = 2   # bump to rebuild the week's Reels after a design change (Dec 2026: handle gaps, rotating looks and voices)
+LOOK_VER = 3   # bump to rebuild the week's Reels after a design change (Dec 2026: handle gaps, rotating looks and voices)
 VOICES = ['bf_emma:0.5,af_heart:0.5', 'bm_george:1', 'bf_isabella:1', 'bm_lewis:1', 'bf_alice:0.5,bf_emma:0.5', 'bm_daniel:1']
 def voice_for(date):
     try: n = (datetime.date.fromisoformat(str(date)[:10]) - datetime.date(2026, 1, 5)).days
@@ -74,7 +74,9 @@ def build(date, slot):
     tmp = tempfile.mkdtemp()
     ext = os.path.splitext(post['photo'].split('?')[0])[1] or '.jpg'
     photo = os.path.join(tmp, 'photo' + ext); open(photo, 'wb').write(get(post['photo']))
-    json.dump(post, open(os.path.join(tmp, 'post.json'), 'w'))
+    # Test two openings on alternate days: 'hook' (headline, price and title straight away) or 'classic'.
+    variant = 'hook' if datetime.date.fromisoformat(date).toordinal() % 2 == 0 else 'classic'
+    json.dump(dict(post, _variant=variant), open(os.path.join(tmp, 'post.json'), 'w'))
     silent = os.path.join(tmp, 'v.mp4'); vo = os.path.join(tmp, 'vo.wav'); bed = os.path.join(tmp, 'bed.wav')
     subprocess.run([sys.executable, os.path.join(HERE, 'render.py'), os.path.join(tmp, 'post.json'), photo, silent], check=True)
     said = voiceover(post, vo)
@@ -85,7 +87,7 @@ def build(date, slot):
         '[m][v1]sidechaincompress=threshold=0.03:ratio=6:attack=20:release=300[md];'
         '[md][v2]amix=inputs=2:normalize=0,alimiter=limit=0.95[a]',
         '-map', '0:v', '-map', '[a]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-t', '12', '-movflags', '+faststart', out], check=True)
-    meta = {'date': date, 'slot': slot, 'sig': sig, 'look': LOOK_VER, 'video': f'{BASE}/reels/{date}.mp4',
+    meta = {'date': date, 'slot': slot, 'sig': sig, 'look': LOOK_VER, 'variant': variant, 'video': f'{BASE}/reels/{date}.mp4',
             'message': post['message'], 'link': post.get('link', ''), 'title': post.get('title', ''),
             'voiceover': said, 'built': datetime.datetime.utcnow().isoformat(timespec='seconds') + 'Z'}
     json.dump(meta, open(meta_path, 'w'), ensure_ascii=False, indent=1)
