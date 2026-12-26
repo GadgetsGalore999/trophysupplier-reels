@@ -1,0 +1,32 @@
+{
+ "date": "2026-12-31",
+ "theme": "cups",
+ "sig": "78534b34627390e5c84fe7bc2f4061d1",
+ "video": "https://gadgetsgalore999.github.io/trophysupplier-reels/reels/sale-2026-12-31.mp4",
+ "image": "https://gadgetsgalore999.github.io/trophysupplier-reels/reels/sale-2026-12-31.jpg",
+ "title": "Clearance sale: cups & presentation trophies",
+ "message": "🏆 CLEARANCE SALE: 10% off cups & presentation trophies\n\nNovelty Cup 10.5cm now £2.69 (was £2.99), Silver With Blue Stripe Cup Trophy £15.75 (was £17.50) and Presentation Cup £85.50 (was £95.00).\n\nThe price is already reduced on the store, so there's no code to enter. While stocks last.\n\nSee every clearance item 👉 https://www.trophysupplier.co.uk/clearance-sale\n\n#Trophies #PresentationCups #ClearanceSale",
+ "link": "https://www.trophysupplier.co.uk/clearance-sale",
+ "voiceover": "Clearance sale! Ten percent off cups and presentation trophies. Novelty Cup, now 2 pounds 69. Silver With Blue Stripe Cup Trophy, now 15 pounds 75. While stocks last, at trophy supplier dot co dot U K!",
+ "items": [
+  {
+   "key": "tft:2248",
+   "name": "Novelty Cup 10.5cm",
+   "price": "2.69",
+   "was": "2.99"
+  },
+  {
+   "key": "tft:2360",
+   "name": "Silver With Blue Stripe Cup Trophy",
+   "price": "15.75",
+   "was": "17.50"
+  },
+  {
+   "key": "tft:2417",
+   "name": "Presentation Cup",
+   "price": "85.50",
+   "was": "95.00"
+  }
+ ],
+ "built": "2026-12-26T17:49:00Z"
+}
