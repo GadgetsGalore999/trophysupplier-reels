@@ -66,7 +66,8 @@ def build(date, slot):
     post = json.loads(get(f'https://www.trophysupplier.co.uk/daily-post.json?date={date}&slot={slot}&fresh=1'))
     if post.get('kind') == 'skip' or not post.get('photo'):
         print(date, 'skip'); return
-    sig = hashlib.md5((post['message'] + '|' + post['photo'] + '|reel1').encode()).hexdigest()
+    # utm_* tracking added to the post's links is left out, so tagging links never forces a new video (the worker does the same).
+    sig = hashlib.md5((re.sub(r'[?&]utm_source=[a-z]+&utm_medium=social&utm_campaign=post-[0-9]+-[a-z]+', '', post['message']) + '|' + post['photo'] + '|reel1').encode()).hexdigest()
     meta_path = os.path.join(SITE, f'{date}.json')
     if os.path.exists(meta_path) and json.load(open(meta_path)).get('sig') == sig and json.load(open(meta_path)).get('look') == LOOK_VER and os.path.exists(os.path.join(SITE, f'{date}.mp4')):
         print(date, 'unchanged'); return
