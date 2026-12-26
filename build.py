@@ -99,7 +99,15 @@ if __name__ == '__main__':
     for d in dates:
         dd = datetime.date.fromisoformat(d)
         build(d, 'spot' if dd.weekday() < 5 else 'tag')
+    # Evening clearance sale Reels, made fresh from the live sale page (Paul, 26 Dec 2026). A failure never stops the daily Reels.
+    try:
+        import sale
+        items = sale.live_items()
+        for d in dates:
+            try: sale.build(d, items)
+            except Exception as e: print(d, 'sale video failed:', e)
+    except Exception as e: print('sale videos skipped:', e)
     # keep only the last few days
     keep = {str(today + datetime.timedelta(days=x)) for x in range(-3, 8)}
     for f in os.listdir(SITE):
-        if f[:10] not in keep: os.remove(os.path.join(SITE, f))
+        if re.sub(r'^sale-', '', f)[:10] not in keep: os.remove(os.path.join(SITE, f))

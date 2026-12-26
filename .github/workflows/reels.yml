@@ -63,6 +63,7 @@ jobs:
             day=$(TZ=Europe/London date -d "$d day" +%F)
             curl -sfL -o site/reels/$day.mp4 https://gadgetsgalore999.github.io/trophysupplier-reels/reels/$day.mp4 || rm -f site/reels/$day.mp4
             curl -sfL -o site/reels/$day.json https://gadgetsgalore999.github.io/trophysupplier-reels/reels/$day.json || rm -f site/reels/$day.json
+            for e in mp4 jpg json; do curl -sfL -o site/reels/sale-$day.$e https://gadgetsgalore999.github.io/trophysupplier-reels/reels/sale-$day.$e || rm -f site/reels/sale-$day.$e; done
           done
 
       - name: Build videos
